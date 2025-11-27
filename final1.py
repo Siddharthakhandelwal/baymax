@@ -380,16 +380,16 @@ class Baymax:
 
                 if "medicalsupport()" in action:
                     self.medical_support()
-                    return
+		    return
                 elif "emotionalchat()" in action:
                     self.check_emotion() # Reset counter for new valid inputs
-                    return
+	            return
                 elif "bruise()" in action:
                     self.bruise()
-                    return
+		    return
                 elif "scan()" in action:
                     self.scan()
-                    return
+		    return
 
     def cleanup(self):
         """Clean up resources"""

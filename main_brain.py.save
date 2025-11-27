@@ -1,0 +1,150 @@
+import elevenlabs.client import ElevenLabs
+from elevenlabs import play
+import speech_recognition as sr
+import subproces
+import time
+from picamera2 import Picamera2
+import os
+import serial
+import numpy as np
+import requests
+import cv2
+import io
+from groq import Groq
+
+
+
+
+
+client=Groq(api_key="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")
+picam2=Picamera2()
+client=ElevenLabs(api_key="sk_cad8d96e98ac67e9a9a6f3965a66b6c904d48acbae3907e7")
+recongizer=sr.Recognizer()
+picam2.configure(picam2.create_still_configuration())
+picam2.start()
+ser = serial.Serial("/dev/serial0",9600,timeout=1)
+time.sleep(5)
+
+def tts(x):
+	audio=client.text_to_speech.convert(
+		text=x,
+		voice_id="JBFqnCBsd6RMkjVDRZzb",
+		model_id="eleven_multilingual_v2",
+		output_format="mp3_44100_128"
+	)
+	play(audio)
+	return 0
+
+def stt():
+	with sr.Microphone() as source:
+		print("Listening")
+		recognizer.adjust_for_ambient_noise(source)
+		audio = recongizer.listen(source)
+	text=reconigzer.recognize_google(audio)
+	print(text)
+	return text
+def capture_image():
+	arr=picam2.capture_array()
+	return arr
+def cll_arduino_functions(function_name):
+	ser.write(function_name.encode())
+	print("Arduino function called")
+	return 0
+def check_emotion():
+	image=captue_image()
+        is_success,buffer=cv2.imencode(".bmp",image)
+	if not is_success:
+		print("couldnt get the imag in the buffer")
+	image_bytes=buffer.tobytes()
+	image_base64=base64.b64encode(image_bytes).decode("utf-8")
+	api_url=""
+	file={"image":image_base64}
+	response=requests.post(api_url,file)
+	return response.json()
+def medical_emotion(x):
+	user_message=x
+	chat_completion = client.chat.completions.create(
+        messages=[
+            {
+                "role": "system",
+                "content": "You are a medical assistant or pharmacist. Behave in a very formal and precise manner. "
+                        "Don't say anything that is not related to the medical field. Keep the patient around you calm "
+                        "and make sure they understand what you are saying. Keep them motivated and ensure they are comfortable."
+            },
+            {
+                "role": "user",
+                "content": user_message
+            }
+        ],
+        model="llama-3.3-70b-versatile",
+    	)
+	output=chat.completion.choices[0].message.content
+	return output
+def therapist_chatbot(x):
+	user_message=x
+	chat_completion = client.chat.completions.create(
+        messages=[
+            {
+                "role": "system",
+                "content": "you are a therapist. Behave in a very formal and precise manner.try to be his family or friend console him and make him feel better.Make him laugh.If the user tells name then call him with his name .give short messages not exceeding 25 words .If the user is thanking you or appreciating you just say thank you and nothing else only thank you."
+            },
+                {
+                "role": "user",
+                "content":user_message,
+            }
+        ],
+        model="llama-3.3-70b-versatile",
+        temperature=0.5,
+        max_completion_tokens=1024,
+        top_p=1,
+        stop=None,
+        stream=False,
+        )
+	output = chat_completion.choices[0].message.content
+	return output
+def main_chatbot(x):
+	user_message=x
+	chat_completion = client.chat.completions.create(
+        messages=[
+            {
+                "role": "system",
+                "content": """You are a ai agent that
+ 				needs to act as a function,
+				you  have to understand the user input
+				and then return any from the following options
+				medicalsupport(),scan(),emotionalchat(),bruise_spray()
+				if you are unable to understand what the user is saying , tell the user to explain
+				more what is required by him/her,if the user is talking anything which cannot be
+   				classified as physical or medical explaination of his/her needs return default()
+				"""
+            },
+                {
+                "role": "user",
+                "content":user_message,
+            }
+        ],
+        model="llama-3.3-70b-versatile",
+        temperature=0.5,
+        max_completion_tokens=1024,
+        top_p=1,
+        stop=None,
+        stream=False,
+        )
+        output = chat_completion.choices[0].message.content
+        return output
+def main():
+	user_input=stt().lower()
+	user_words=user_input.split()
+	activation_words=["hello baymax","hi baymax","sup baymax"]
+	deactivation_words=["thank you","thanks","bye","never mind"]
+	response="Hi, I am baymax your personal healthcare companion, how may i help you today"
+	option="default()"
+	for word in activation_words:
+		if word in user_input:
+			tts(response)
+			while(option=="default()"):
+				user_input=stt()
+				option=main_chatbot(x)
+			break;
+	
+	

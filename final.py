@@ -28,11 +28,11 @@ class Baymax:
         # Initialize serial
         self.serial = serial.Serial("/dev/serial0", 9600, timeout=1)
         time.sleep(2)
-
+    
     def response(self):
         api_url = "http://192.168.137.1:5000/mri"
         response = requests.post(api_url)
-
+    
 
     def update_page(self, page):
         """Update the UI page"""
@@ -72,8 +72,8 @@ class Baymax:
                     self.text_to_speech(prompt)
 
                 with sr.Microphone() as source:
-                    self.update_page(13)
                     print(f"Listening... (Attempt {attempts + 1}/{max_attempts})")
+                    self.update_page(13)
                     self.recognizer.adjust_for_ambient_noise(source)
                     audio = self.recognizer.listen(source)
 
@@ -84,19 +84,15 @@ class Baymax:
 
             except sr.WaitTimeoutError:
                 self.text_to_speech("I didn't hear anything. Could you please speak again?")
-                self.update_page(50)
             except sr.UnknownValueError:
-                self.update_page(50)
                 self.text_to_speech("I couldn't understand that. Could you please repeat?")
             except sr.RequestError:
-                self.update_page(50)
                 self.text_to_speech("There was an error with the speech recognition service.")
             except Exception as e:
-                self.update_page(50)
                 print(f"Error in speech recognition: {str(e)}")
 
             attempts += 1
-        self.update_page(50)
+
         return None
 
     def call_arduino(self, command):
@@ -106,144 +102,21 @@ class Baymax:
         except Exception as e:
             print(f"Error sending command to Arduino: {str(e)}")
 
-    # def check_emotion(self):
-    #     """Analyze emotion from camera image"""
-    #     try:
-    #         image = self.picam2.capture_array()
-    #         _, buffer = cv2.imencode(".bmp", image)
-    #         image_base64 = base64.b64encode(buffer).tobytes().decode("utf-8")
+    def check_emotion(self):
+        """Analyze emotion from camera image"""
+        try:
+            image = self.picam2.capture_array()
+            _, buffer = cv2.imencode(".bmp", image)
+            image_base64 = base64.b64encode(buffer).tobytes().decode("utf-8")
 
-    #         response = requests.post(
-    #             "http://192.168.137.34:8000/get_results",
-    #             json={"image": image_base64}
-    #         )
-    #         return response.json()
-    #     except Exception as e:
-    #         print(f"Error in emotion detection: {str(e)}")
-    #         return None
-    def medical_support(self):
-        response = self.speech_to_text("Can I check your temperature?")
-
-        if response and "yes" in response or "sure" in response:
-            self.update_page(3)
-            temp = self.check_temperature()
-            self.update_page(4)
-
-            prompt = "Your temperature is higher than normal, describe what you feel" if temp > 37 else "Your temperature seems normal, what is troubling you?"
-
-            retry_count = 0
-            while retry_count < self.max_retries:
-                user_input = self.speech_to_text(prompt)
-                if not user_input:
-                    retry_count += 1
-                    continue
-
-                if "thank you" in user_input or "bye" in user_input:
-                    break
-
-                response = self.medical_chat(user_input)
-                self.text_to_speech(response)
-
-                if response in ["paracetamol", "calpol", "alegra"]:
-                    self.dispense_medication(response)
-                    break
-                if "bruise" in user_input:
-                    self.bruise()
-                    break
-                elif "scan" in user_input:
-                    self.scan()
-                    break
-                elif "emotional" or "sad" in user_input:
-                    self.emotional_support()
-                    break
-        else :
-             prompt="then what else can i help u with"
-             self.update_page(3)
-             retry_count = 0
-             while retry_count < self.max_retries:
-                user_input = self.speech_to_text(prompt)
-                if not user_input:
-                    retry_count += 1
-                    continue
-
-                if "thank you" in user_input or "bye" in user_input:
-                    break
-
-                response = self.medical_chat(user_input)
-                self.text_to_speech(response)
-
-                if response in ["paracetamol", "calpol", "alegra"]:
-                    self.dispense_medication(response)
-                    break
-                if "bruise" in user_input:
-                    self.bruise()
-                    break
-                elif "scan" in user_input:
-                    self.scan()
-                    break
-                elif "emotional" or "sad" in user_input:
-                    self.emotional_support()
-                    break
-    def emotional_support(self):
-        retry_count = 0
-        while retry_count < self.max_retries:
-            user_input = self.speech_to_text("Tell me what is disturbing you today?")
-            if not user_input:
-                retry_count += 1
-                continue
-
-            if "thank you" in user_input or "bye" in user_input:
-                break
-
-            self.text_to_speech(self.therapy_chat(user_input))
-            if "bruise" in user_input:
-                self.bruise()
-                break
-            elif "scan" in user_input:
-                self.scan()
-                break
-            elif "fever" in user_input or "ill" in user_input or "headache" in user_input:
-                self.emotional_support()
-                break
-            retry_count = 0
-    def scan(self):
-        user_input = self.speech_to_text("Do you want some scans?")
-        self.update_page(9)
-
-        if user_input and "thank you" not in user_input and "bye" not in user_input:
-            scan_type = self.speech_to_text("What type of scan do you want to perform?")
-
-            if scan_type in ["xray", "report", "mri"]:
-                self.response()
-                self.update_page(10)
-                self.text_to_speech("Thank you")
-
-            if "bruise" in user_input:
-                self.bruise()
-                return
-            elif "fever" in user_input or "ill" in user_input or "headache" in user_input:
-                self.emotional_support()
-                return
-            elif "emotional" or "sad" in user_input:
-                self.emotional_support()
-                return
-    def bruise(self):
-        answer = self.speech_to_text("I have a pain treating spray for you, should I apply it?")
-        if answer and "yes" in answer:
-            self.call_arduino("6")
-            self.update_page(8)
-        else:
-            self.text_to_speech("Have a great day bye bye!")
-        user_input = self.speech_to_text("Do you want something else")
-        if "scan" in user_input:
-            self.scan()
-            return
-        elif "fever" in user_input or "ill" in user_input or "headache" in user_input:
-            self.emotional_support()
-            return
-        elif "emotional" or "sad" in user_input:
-            self.emotional_support()
-            return
+            response = requests.post(
+                "http://192.168.137.34:8000/get_results",
+                json={"image": image_base64}
+            )
+            return response.json()
+        except Exception as e:
+            print(f"Error in emotion detection: {str(e)}")
+            return None
 
     def receive_serial_data(self):
         """Receive data from Arduino"""
@@ -309,7 +182,7 @@ class Baymax:
                 messages=[
                     {
                         "role": "system",
-                        "content": "You are an AI agent keep the response small as much possible and  that returns one of these options based on user input: "
+                        "content": "You are an AI agent keep the respioinse small as much possible and  that returns one of these options based on user input: "
                                 "medicalsupport(), scan(), emotionalchat(), bruise_spray(). "
                                 "If unclear, ask for clarification. If not medical/physical, return default()"
                     },
@@ -330,11 +203,11 @@ class Baymax:
         try:
             self.text_to_speech("Let us check your body temperature first, Place your forehead on my palm")
             self.call_arduino("2")
-            time.sleep(10)
+	    time.sleep(2000)
             temp_data = self.receive_serial_data()
             if temp_data:
                 return int(temp_data)
-
+            return 37  # Return default normal temperature if reading fails
         except Exception as e:
             print(f"Error checking temperature: {str(e)}")
             return 37
@@ -356,33 +229,89 @@ class Baymax:
             print(f"Error dispensing medication: {str(e)}")
 
     def run(self):
-        user_input = self.speech_to_text("Waiting for activation. say 'hi max'")
         """Main run loop"""
-        if "hello baymax" in user_input or "hi baymax" in user_input or "remix" in user_input or "max" in user_input or "hi" in user_input :
-            self.update_page(1)
-            self.call_arduino("1")
-            time.sleep(1)
-            query = self.speech_to_text("Hi, I am baymax your personal healthcare companion, how may I help you today?")
-            action = self.main_chat(query)
-            while True:
-                
+        while True:
+            
+            # Initial greeting loop with timeout
+            user_input = self.speech_to_text("Waiting for activation. say 'hi max'")
+
+            if not user_input:
+                self.text_to_speech("I'll wait for your greeting.")
+                continue
+
+            if "hello baymax" in user_input or "hi baymax" in user_input or "remix" in user_input or "max" in user_input:
+                self.update_page(1)
+                self.call_arduino("1")
+                query = self.speech_to_text("Hi, I am baymax your personal healthcare companion, how may I help you today?")
+
+                if not query:
+                    self.text_to_speech("I'll wait for your request.")
+                    continue
+
+                action = self.main_chat(query)
+
                 if "medicalsupport()" in action:
-                    self.medical_support()
+                    response = self.speech_to_text("Can I check your temperature?")
+
+                    if response and "yes" in response or "sure" in response:
+                        self.update_page(3)
+                        temp = self.check_temperature()
+                        self.update_page(4)
+
+                        prompt = "Your temperature is higher than normal, describe what you feel" if temp > 37 else "Your temperature seems normal, what is troubling you?"
+
+                        retry_count = 0
+                        while retry_count < self.max_retries:
+                            user_input = self.speech_to_text(prompt)
+                            if not user_input:
+                                retry_count += 1
+                                continue
+
+                            if "thank you" in user_input or "bye" in user_input:
+                                break
+
+                            response = self.medical_chat(user_input)
+                            self.text_to_speech(response)
+
+                            if response in ["paracetamol", "calpol", "alegra"]:
+                                self.dispense_medication(response)
+                                break
+
+                            retry_count = 0  # Reset counter for new valid inputs
 
                 elif "emotionalchat()" in action:
-                    self.emotional_support() # Reset counter for new valid inputs
+                    retry_count = 0
+                    while retry_count < self.max_retries:
+                        user_input = self.speech_to_text("Tell me what is disturbing you today?")
+                        if not user_input:
+                            retry_count += 1
+                            continue
+
+                        if "thank you" in user_input or "bye" in user_input:
+                            break
+
+                        self.text_to_speech(self.therapy_chat(user_input))
+                        retry_count = 0  # Reset counter for new valid inputs
 
                 elif "bruise()" in action:
-                    self.bruise()
+                    answer = self.speech_to_text("I have a pain treating spray for you, should I apply it?")
+                    if answer and "yes" in answer:
+                        self.call_arduino("6")
+                        self.update_page(8)
+                    else:
+                        self.text_to_speech("Have a great day bye bye!")
 
                 elif "scan()" in action:
-                    self.scan()
-                else:
-                    queery=self.speech_to_text(action)
-                    action=self.main_chat(queery)
-                    
-                    
+                    user_input = self.speech_to_text("Do you want some scans?")
+                    self.update_page(9)
 
+                    if user_input and "thank you" not in user_input and "bye" not in user_input:
+                        scan_type = self.speech_to_text("What type of scan do you want to perform?")
+
+                        if scan_type in ["xray", "report", "mri"]:
+                            self.response()
+                            self.update_page(10)
+                            self.text_to_speech("Thank you")
 
     def cleanup(self):
         """Clean up resources"""
